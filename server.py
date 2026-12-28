@@ -1,0 +1,103 @@
+import socket  # for udp socket
+import json  # for json packets yk
+import threading  # literally so we can have server commands
+import sys  # for the command line arguments
+
+type address = tuple[str, int]
+
+
+# this allows you to get the json packet and the address it comes from
+def recive_json_packet(sock: socket.socket) -> tuple[dict, address]:
+    raw_data, address = sock.recvfrom(65536)  # this gets a little under 64KB of data
+    data = json.loads(raw_data)
+    # Should return something like
+    # ({"type": "conn"}, ("127.0.0.1", 2352))
+    return (data, address)
+
+
+# this allows you to send json data to the address
+def send_json_packet(sock: socket.socket, addr: address, data: dict) -> None:
+    raw_data = json.dumps(data).encode(
+        "utf-8"
+    )  # this turns the json into raw utf-8 bytes
+    sock.sendto(raw_data, addr)  # this sends the utf-8 bytes to the address
+
+
+# ==== COMMANDS LOOP ====
+def handle_commands(stop_event: threading.Event) -> None:
+    while (cmd := input("Enter a command: ").strip()):
+        if "exit" in cmd:
+            stop_event.set()
+            break
+
+
+# ==== END OF COMMMANDS LOOP ====
+
+
+def main(argc: int, argv: list[str]):
+    args: dict[str, str] = (
+        {}
+    )  # this is key: value for the arguments if there is arguments
+
+    # ==== ARGUMENT PARSER ====
+    if argc < 0:
+        arg_pos = 1  # starts at index 1 as index 0 is the filepath
+        while arg_pos < argc:  # this prevents Index errors
+            if argv[arg_pos].startswith("-"):  # this checks if it starts with -
+                # this does arg vec at argument position without the - at the start
+                # and sets it to the value one index ahead of it
+                args[argv[arg_pos].removeprefix("-")] = argv[arg_pos + 1]
+                arg_pos += (
+                    2  # goes 2 positions ahead cuz we used the next positon already
+                )
+            else:
+                arg_pos += 1  # this goes one position if it doesnt starts with -
+    # ==== END OF ARGUMENT PARSER ====
+
+    # ===== SOCKET STUFF ====
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("127.0.0.1", 20013))
+    sock.settimeout(5)  # sets the socket timeout to 5 seconds
+
+    stop_event = threading.Event()
+    threading.Thread(
+        target=handle_commands, args=(stop_event,)
+    ).start()  # starts the command loop on a seperate thread
+
+    connected_ips: list[address] = []
+
+    # ==== MAINLOOP ====
+    while stop_event.is_set():
+        data, addr = recive_json_packet(sock)
+        if data.get("type") is None:
+            send_json_packet(
+                sock,
+                addr,
+                {
+                    "type": "error",
+                    "message": "You have not sent a type",
+                },  # sends error if they have not sent a type of request
+            )
+        match data["type"]:
+            case "conn":
+                if addr not in connected_ips:
+                    connected_ips.append(addr)  # tracks if they are online
+                    send_json_packet(sock, addr, {"type": "ACK"})
+                else:
+                    send_json_packet(sock, addr, {"type": "error", "message": "You are already connected"})
+            case "dis":
+                if addr not in connected_ips:
+                    send_json_packet(
+                        sock,
+                        addr,
+                        {"type": "error", "message": "You have not connected yet"},
+                    )  # sends error if they are not connected
+                else:
+                    send_json_packet(sock, addr, {"type": "ACK"})
+                    connected_ips.remove(addr)
+    # ==== END OF MAINLOOP ====
+    # ==== END OF SOCKET STUFF ====
+
+
+if __name__ == "__main__":
+    main(len(sys.argv), sys.argv)
