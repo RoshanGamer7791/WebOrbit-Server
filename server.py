@@ -8,14 +8,17 @@ from typing import TypedDict
 
 type address = tuple[str, int]
 
+
 class Vec2(TypedDict):
     x: int
     y: int
 
+
 class RocketData(TypedDict):
     user: str
     pos: Vec2
-    
+
+
 rocket_data: list[RocketData] = []
 if os.path.exists("rocket_data.json") and os.path.getsize("password.txt") > 0:
     with open("rocket_data.json") as f:
@@ -25,7 +28,7 @@ if os.path.exists("rocket_data.json") and os.path.getsize("password.txt") > 0:
 # this allows you to get the json packet and the address it comes from
 def recive_json_packet(sock: socket.socket) -> tuple[dict, address]:
     raw_data, address = sock.recvfrom(65536)  # this gets a little under 64KB of data
-    data = json.loads(raw_data)
+    data = json.loads(raw_data.decode("utf-8"))  # makes sure it parses the utf-8 bytes
     # Should return something like
     # ({"type": "conn"}, ("127.0.0.1", 2352))
     return (data, address)
@@ -51,26 +54,31 @@ def handle_commands(stop_event: threading.Event) -> None:
 
 # ==== END OF COMMMANDS LOOP ====
 
+
 def startup(stop_event: threading.Event) -> None:
     if os.path.exists("password.txt") and os.path.getsize("password.txt") > 0:
-        with open("password.txt") as f:
+        with open("password.txt") as f:  # gets the password
             password = f.read()
 
-        guess = hashlib.sha3_512(input("Enter the password: ").encode("utf-8")).hexdigest()
-        if guess == password:
+        guess = hashlib.sha3_512(
+            input("Enter the password: ").encode("utf-8")
+        ).hexdigest()  # gets the guess for the passsword
+        if guess == password: # gets if the password is correct
             print("Logged in!")
-        else:
+        else: # stops the server it isnt
             print("Password wrong. Stopping the server")
             stop_event.set()
 
     else:
-        password = hashlib.sha3_512(input("Enter your password: ").encode("utf-8")).hexdigest()
+        password = hashlib.sha3_512(
+            input("Enter your password: ").encode("utf-8")
+        ).hexdigest() # creates the password
         with open("password.txt", "w") as f:
-            f.write(password)
+            f.write(password) # writes the password
 
         print("Setted the password")
 
-def main(argc: int, argv: list[str]):
+def main(argc: int, argv: list[str]) -> int:
     args: dict[str, str] = (
         {}
     )  # this is key: value for the arguments if there is arguments
@@ -97,7 +105,7 @@ def main(argc: int, argv: list[str]):
         float(args.get("timeout", 5))
     )  # sets the socket timeout to 5 seconds
 
-    stop_event = threading.Event() # this creates the stop_event
+    stop_event = threading.Event()  # this creates the stop_event
     startup(stop_event)
     threading.Thread(
         target=handle_commands, args=(stop_event,), daemon=True
@@ -141,6 +149,8 @@ def main(argc: int, argv: list[str]):
     # ==== END OF MAINLOOP ====
     # ==== END OF SOCKET STUFF ====
 
+    return 0
+
 
 if __name__ == "__main__":
-    main(len(sys.argv), sys.argv)
+    sys.exit(main(len(sys.argv), sys.argv))
