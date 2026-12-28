@@ -17,7 +17,7 @@ class RocketData(TypedDict):
     pos: Vec2
     
 rocket_data: list[RocketData] = []
-if os.path.exists("rocket_data"):
+if os.path.exists("rocket_data.json"):
     with open("rocket_data.json") as f:
         rocket_data = json.load(f)
 
@@ -49,6 +49,24 @@ def handle_commands(stop_event: threading.Event) -> None:
 
 # ==== END OF COMMMANDS LOOP ====
 
+def startup(stop_event: threading.Event) -> None:
+    if os.path.exists("password.txt"):
+        with open("password.txt") as f:
+            password = f.read()
+
+        guess = hashlib.sha3_512(input("Enter the password: ").encode("utf-8")).hexdigest()
+        if guess == password:
+            print("Logged in!")
+        else:
+            print("Password wrong. Stopping the server")
+            stop_event.set()
+
+    else:
+        password = hashlib.sha3_512(input("Enter your password: ").encode("utf-8")).hexdigest()
+        with open("password.txt", "w") as f:
+            f.write(password)
+
+        print("Setted the password")
 
 def main(argc: int, argv: list[str]):
     args: dict[str, str] = (
@@ -78,6 +96,7 @@ def main(argc: int, argv: list[str]):
     )  # sets the socket timeout to 5 seconds
 
     stop_event = threading.Event() # this creates the stop_event
+    startup(stop_event)
     threading.Thread(
         target=handle_commands, args=(stop_event,), daemon=True
     ).start()  # starts the command loop on a seperate thread
