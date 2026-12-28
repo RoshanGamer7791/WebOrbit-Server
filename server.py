@@ -2,8 +2,24 @@ import socket  # for udp socket
 import json  # for json packets yk
 import threading  # literally so we can have server commands
 import sys  # for the command line arguments
+import os  # checks if a file exists yk
+import hashlib  # hashes for passwords yk
+from typing import TypedDict
 
 type address = tuple[str, int]
+
+class Vec2(TypedDict):
+    x: int
+    y: int
+
+class RocketData(TypedDict):
+    user: str
+    pos: Vec2
+    
+rocket_data: list[RocketData] = []
+if os.path.exists("rocket_data"):
+    with open("rocket_data.json") as f:
+        rocket_data = json.load(f)
 
 
 # this allows you to get the json packet and the address it comes from
@@ -25,7 +41,7 @@ def send_json_packet(sock: socket.socket, addr: address, data: dict) -> None:
 
 # ==== COMMANDS LOOP ====
 def handle_commands(stop_event: threading.Event) -> None:
-    while (cmd := input("Enter a command: ").strip()):
+    while cmd := input("Enter a command: ").strip():
         if "exit" in cmd:
             stop_event.set()
             break
@@ -57,17 +73,19 @@ def main(argc: int, argv: list[str]):
     # ===== SOCKET STUFF ====
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("127.0.0.1", 20013))
-    sock.settimeout(5)  # sets the socket timeout to 5 seconds
+    sock.settimeout(
+        float(args.get("timeout", 5))
+    )  # sets the socket timeout to 5 seconds
 
-    stop_event = threading.Event()
+    stop_event = threading.Event() # this creates the stop_event
     threading.Thread(
-        target=handle_commands, args=(stop_event,)
+        target=handle_commands, args=(stop_event,), daemon=True
     ).start()  # starts the command loop on a seperate thread
 
     connected_ips: list[address] = []
 
     # ==== MAINLOOP ====
-    while stop_event.is_set():
+    while not stop_event.is_set():
         data, addr = recive_json_packet(sock)
         if data.get("type") is None:
             send_json_packet(
@@ -84,7 +102,11 @@ def main(argc: int, argv: list[str]):
                     connected_ips.append(addr)  # tracks if they are online
                     send_json_packet(sock, addr, {"type": "ACK"})
                 else:
-                    send_json_packet(sock, addr, {"type": "error", "message": "You are already connected"})
+                    send_json_packet(
+                        sock,
+                        addr,
+                        {"type": "error", "message": "You are already connected"},
+                    )
             case "dis":
                 if addr not in connected_ips:
                     send_json_packet(
