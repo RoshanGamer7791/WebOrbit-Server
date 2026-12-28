@@ -44,6 +44,8 @@ def handle_commands(stop_event: threading.Event) -> None:
     while cmd := input("Enter a command: ").strip():
         if "exit" in cmd:
             stop_event.set()
+            with open("rocket_data.json", "r") as f:
+                json.dump(rocket_data, f)
             break
 
 
