@@ -93,7 +93,7 @@ def main(argc: int, argv: list[str]) -> int:
 
     # ===== SOCKET STUFF ====
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind(("127.0.0.1", 20013))
+    sock.bind(("127.0.0.1", 20014))
     sock.settimeout(
         float(args.get("timeout", 5))
     )  # sets the socket timeout to 5 seconds
@@ -144,7 +144,6 @@ def main(argc: int, argv: list[str]) -> int:
     # ==== END OF SOCKET STUFF ====
 
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(len(sys.argv), sys.argv))
