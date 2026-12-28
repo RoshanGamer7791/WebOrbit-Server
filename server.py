@@ -18,6 +18,7 @@ class Vec2(TypedDict):
 class RocketData(TypedDict):
     user: str
     pos: Vec2
+    parts: list # i dont know how the parts json should be like
 
 
 rocket_data: list[RocketData] = []
@@ -109,16 +110,29 @@ def main(argc: int, argv: list[str]) -> int:
 
     # ==== MAINLOOP ====
     while not stop_event.is_set():
-        data, addr = recive_json_packet(sock)
-        if data.get("type") is None:
-            send_json_packet(
-                sock,
-                addr,
-                {
-                    "type": "error",
-                    "message": "You have not sent a type",
-                },  # sends error if they have not sent a type of request
-            )
+        try:
+            data, addr = recive_json_packet(sock)
+            if not isinstance(data, dict) or data.get("type") is None:
+                send_json_packet(
+                    sock,
+                    addr,
+                    {
+                        "type": "error",
+                        "message": "You have not sent a type",
+                    },  # sends error if they have not sent a type of request
+                )
+                continue
+        except (TimeoutError, OSError, ValueError):
+            # we need the valueerror because someone can send invalid JSON
+            continue
+            # what should I do now
+            # Ok ill work on login stuff and ill add a config
+            # we need a parts array in the rocket hmmm
+            # mostly decide on how players login, signup send rocket data yk
+            # i made rocket data like {"user": "username", "pos": {"x": x, "y": y}, "parts": []} # does this work
+            # yeah. ok
+            # Imma start coding the client thne. imma commit to github cuz i gtg
+            # ok 
         match data["type"]:
             case "conn":
                 if addr not in connected_ips:
@@ -140,6 +154,8 @@ def main(argc: int, argv: list[str]) -> int:
                 else:
                     send_json_packet(sock, addr, {"type": "ACK"})
                     connected_ips.remove(addr)
+        # literally the first bit of code before i check the type of request
+        
     # ==== END OF MAINLOOP ====
     # ==== END OF SOCKET STUFF ====
 

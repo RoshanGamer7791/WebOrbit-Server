@@ -1,0 +1,7 @@
+
+authentication: 2
+# 2 = Weborbit oauth
+# 1 = Passwords
+# 0 = None. Yea i cant be arsed to implement that toh i probably will
+
+# Dw ill ues
