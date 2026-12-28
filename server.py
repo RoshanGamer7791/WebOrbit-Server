@@ -3,8 +3,9 @@ import json  # for json packets yk
 import threading  # literally so we can have server commands
 import sys  # for the command line arguments
 import os  # checks if a file exists yk
-import hashlib  # hashes for passwords yk
-from typing import TypedDict
+from argon2 import PasswordHasher # password hasher :)
+from argon2.exceptions import VerifyMismatchError # mismatch error if its wrong yk
+from typing import TypedDict # for le autocomplete for this structures of dictionaries
 
 type address = tuple[str, int]
 
@@ -20,8 +21,8 @@ class RocketData(TypedDict):
 
 
 rocket_data: list[RocketData] = []
-if os.path.exists("rocket_data.json") and os.path.getsize("password.txt") > 0:
-    with open("rocket_data.json") as f:
+if os.path.exists("rocket_data.json") and os.path.getsize("rocket_data.json") > 0:
+    with open("rocket_data.json", "r", encoding="utf-8") as f:
         rocket_data = json.load(f)
 
 
@@ -47,7 +48,7 @@ def handle_commands(stop_event: threading.Event) -> None:
     while cmd := input("Enter a command: ").strip():
         if "exit" in cmd:
             stop_event.set()
-            with open("rocket_data.json", "r") as f:
+            with open("rocket_data.json", "w", encoding="utf-8") as f:
                 json.dump(rocket_data, f)
             break
 
@@ -55,29 +56,21 @@ def handle_commands(stop_event: threading.Event) -> None:
 # ==== END OF COMMMANDS LOOP ====
 
 
-def startup(stop_event: threading.Event) -> None:
+def startup(stop_event: threading.Event, hasher: PasswordHasher) -> None:
     if os.path.exists("password.txt") and os.path.getsize("password.txt") > 0:
-        with open("password.txt") as f:  # gets the password
+        with open("password.txt", "r", encoding="utf-8") as f:
             password = f.read()
 
-        guess = hashlib.sha3_512(
-            input("Enter the password: ").encode("utf-8")
-        ).hexdigest()  # gets the guess for the passsword
-        if guess == password: # gets if the password is correct
+        try:
+            hasher.verify(password, input("Enter the password: "))
             print("Logged in!")
-        else: # stops the server it isnt
-            print("Password wrong. Stopping the server")
+        except VerifyMismatchError:
+            print("Password wrong, server shutting down")
             stop_event.set()
-
     else:
-        password = hashlib.sha3_512(
-            input("Enter your password: ").encode("utf-8")
-        ).hexdigest() # creates the password
-        with open("password.txt", "w") as f:
-            f.write(password) # writes the password
-
-        print("Setted the password")
-
+        password = hasher.hash(input("Enter your password: "))
+        with open("password.txt", "w", encoding="utf-8") as f:
+            f.write(password)
 def main(argc: int, argv: list[str]) -> int:
     args: dict[str, str] = (
         {}
@@ -106,7 +99,8 @@ def main(argc: int, argv: list[str]) -> int:
     )  # sets the socket timeout to 5 seconds
 
     stop_event = threading.Event()  # this creates the stop_event
-    startup(stop_event)
+    pwd_hasher = PasswordHasher() # this creates the password hasher
+    startup(stop_event, pwd_hasher)
     threading.Thread(
         target=handle_commands, args=(stop_event,), daemon=True
     ).start()  # starts the command loop on a seperate thread
