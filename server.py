@@ -17,7 +17,7 @@ class RocketData(TypedDict):
     pos: Vec2
     
 rocket_data: list[RocketData] = []
-if os.path.exists("rocket_data.json"):
+if os.path.exists("rocket_data.json") and os.path.getsize("password.txt") > 0:
     with open("rocket_data.json") as f:
         rocket_data = json.load(f)
 
@@ -50,7 +50,7 @@ def handle_commands(stop_event: threading.Event) -> None:
 # ==== END OF COMMMANDS LOOP ====
 
 def startup(stop_event: threading.Event) -> None:
-    if os.path.exists("password.txt"):
+    if os.path.exists("password.txt") and os.path.getsize("password.txt") > 0:
         with open("password.txt") as f:
             password = f.read()
 
