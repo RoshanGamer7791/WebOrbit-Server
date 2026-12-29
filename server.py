@@ -186,6 +186,15 @@ def main(argc: int, argv: list[str]) -> int:
                                 },
                             },
                         )
+                    case "config":
+                        send_json_packet(
+                            sock,
+                            addr,
+                            {
+                                "authentication": config["authentication"],
+                                "max_players": config["max_players"],
+                            },
+                        )
             case "POST":
                 match data["request"]:
                     case "rocket_data":
