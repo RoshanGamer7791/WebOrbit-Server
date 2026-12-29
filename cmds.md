@@ -1,0 +1,84 @@
+# Commands
+
+## Errors and Warnings
+The server may return
+```json
+{"type": "error", "message": "message"}
+```
+It is your job to handle these errors.
+and fix them
+
+The server also may return
+```json
+{"type": "warning", "message": "message"}
+```
+These can be safely ignored
+
+## Client-Side commands
+
+### Connect
+To use this you send
+```json
+{"type": "conn"}
+```
+to the server and it should return
+```json
+{"type": "ACK"}
+```
+
+### Disconnect
+To use this you send
+```json
+{"type": "dis"}
+```
+to the server and it should return
+```json
+{"type": "ACK"}
+```
+
+### Get
+
+This can get your info for the server  
+Eg. Rocket Data and server info
+
+#### Rocket Data
+
+To get the rocket data you send
+```json
+{"type": "GET", "request": "rocket_data"}
+```
+and it should return something like
+```json
+{"type": "ACK", "rocket_data": []}
+```
+The rocket data array is your rocket data  
+The rocket data array is full of objects that look like
+```json
+{
+    "user": "username",
+    "pos": {"x": 12412, "y": 12512, "z": 45},
+    "parts": []
+}
+```
+The username is the person who owns the rocket.  
+The pos is the x and y coordinates of the rocket. Z is the direction the rocket is facing. They are floats.  
+The parts is an array of parts for the rocket.
+
+#### Server info
+To get this you send
+```json
+{"type": "GET", "request": "server_info"}
+```
+
+This should return something like
+```json
+{
+    "type": "ACK",
+    "info": {
+        "title": "Server Title",
+        "description": "Server description",
+        "links": ["links the servers discord and stuff"],
+        "discoverable": true or false
+    }
+}
+```

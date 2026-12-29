@@ -6,13 +6,15 @@ import os  # checks if a file exists yk
 from argon2 import PasswordHasher # password hasher :)
 from argon2.exceptions import VerifyMismatchError # mismatch error if its wrong yk
 from typing import TypedDict # for le autocomplete for this structures of dictionaries
+import tomllib # to load config.toml
 
 type address = tuple[str, int]
 
 
 class Vec2(TypedDict):
-    x: int
-    y: int
+    x: float
+    y: float
+    z: float
 
 
 class RocketData(TypedDict):
@@ -94,7 +96,7 @@ def main(argc: int, argv: list[str]) -> int:
 
     # ===== SOCKET STUFF ====
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind(("127.0.0.1", 20014))
+    sock.bind(("0.0.0.0", 20014))
     sock.settimeout(
         float(args.get("timeout", 5))
     )  # sets the socket timeout to 5 seconds
@@ -102,17 +104,23 @@ def main(argc: int, argv: list[str]) -> int:
     stop_event = threading.Event()  # this creates the stop_event
     pwd_hasher = PasswordHasher() # this creates the password hasher
     startup(stop_event, pwd_hasher)
+
+    with open("config.toml") as f:
+        config = tomllib.loads(f.read())
     threading.Thread(
         target=handle_commands, args=(stop_event,), daemon=True
     ).start()  # starts the command loop on a seperate thread
 
     connected_ips: list[address] = []
 
+    if stop_event.is_set():
+        return -1
+
     # ==== MAINLOOP ====
     while not stop_event.is_set():
+        data, addr = recive_json_packet(sock)
         try:
-            data, addr = recive_json_packet(sock)
-            if not isinstance(data, dict) or data.get("type") is None:
+            if data.get("type") is None:
                 send_json_packet(
                     sock,
                     addr,
@@ -122,17 +130,12 @@ def main(argc: int, argv: list[str]) -> int:
                     },  # sends error if they have not sent a type of request
                 )
                 continue
-        except (TimeoutError, OSError, ValueError):
-            # we need the valueerror because someone can send invalid JSON
+        except TimeoutError:
+            send_json_packet(sock, addr, {"type": "warning", "message": "Server has timed out"})
             continue
-            # what should I do now
-            # Ok ill work on login stuff and ill add a config
-            # we need a parts array in the rocket hmmm
-            # mostly decide on how players login, signup send rocket data yk
-            # i made rocket data like {"user": "username", "pos": {"x": x, "y": y}, "parts": []} # does this work
-            # yeah. ok
-            # Imma start coding the client thne. imma commit to github cuz i gtg
-            # ok 
+        except (OSError, KeyError):
+            send_json_packet(sock, addr, {"type": "error", "message": "You have sent an invalid json"})
+            continue
         match data["type"]:
             case "conn":
                 if addr not in connected_ips:
@@ -154,8 +157,28 @@ def main(argc: int, argv: list[str]) -> int:
                 else:
                     send_json_packet(sock, addr, {"type": "ACK"})
                     connected_ips.remove(addr)
-        # literally the first bit of code before i check the type of request
-        
+            case "GET":
+                match data["request"]:
+                    case "rockets_data":
+                        send_json_packet(
+                            sock, addr, {"type": "ACK", "data": rocket_data}
+                        )
+                    case "server_info":
+                        info = config["info"]
+                        send_json_packet(
+                            sock,
+                            addr,
+                            {
+                                "type": "ACK",
+                                "data": {
+                                    "title": info["title"],
+                                    "description": info["description"],
+                                    "links": info["links"],
+                                    "discovery": info["discovery"]
+                                },
+                            },
+                        )
+
     # ==== END OF MAINLOOP ====
     # ==== END OF SOCKET STUFF ====
 

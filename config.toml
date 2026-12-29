@@ -1,0 +1,11 @@
+
+authentication = 2
+# 2 = weborbit oauth, 1 = passwords, 0 = no auth
+
+max_players = 30
+
+[info]
+title = "Weborbit Server"
+description = "Weborbit Server with 30 players"
+links = ["https://weborbit.kyos.fun"] # Shows links to discord servers, etc on your server profile
+discovery = true # Leave this off if you don't want it to be on the list of weborbit servers

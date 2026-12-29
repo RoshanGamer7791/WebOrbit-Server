@@ -15,5 +15,5 @@ relay.on("message", (msg: Buffer, form: RemoteInfo) => {
     }
 });
 // IT WORKS!
-relay.bind(20013, "127.0.0.1")
-console.log(`Weborbit relay running on: ${20013}!` )
+relay.bind(20013, "0.0.0.0");
+console.log(`Weborbit relay running on: 20013!` );
