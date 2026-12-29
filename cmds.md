@@ -78,7 +78,9 @@ This should return something like
         "title": "Server Title",
         "description": "Server description",
         "links": ["links the servers discord and stuff"],
-        "discoverable": true or false
+        "discoverable": true
     }
 }
 ```
+
+discoverable is either true or false
