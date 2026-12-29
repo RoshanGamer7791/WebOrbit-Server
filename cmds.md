@@ -84,3 +84,31 @@ This should return something like
 ```
 
 discoverable is either true or false
+
+## Server-Side commands
+
+### Post
+
+#### Rocket Data
+
+To Post your rocket data to the server you send json following tihs format
+```json
+{
+    "type": "POST",
+    "request": "rocket_data",
+    "rocket_data": {
+        "user": "username",
+        "pos": {
+            "x": 125214.21512,
+            "y": 125124.12512, 
+            "z": 24.52
+        },
+        "parts": []
+    }
+}
+```
+
+and it returns
+```json
+{"type": "ACK"}
+```

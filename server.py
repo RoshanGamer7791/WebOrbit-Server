@@ -3,10 +3,10 @@ import json  # for json packets yk
 import threading  # literally so we can have server commands
 import sys  # for the command line arguments
 import os  # checks if a file exists yk
-from argon2 import PasswordHasher # password hasher :)
-from argon2.exceptions import VerifyMismatchError # mismatch error if its wrong yk
-from typing import TypedDict # for le autocomplete for this structures of dictionaries
-import tomllib # to load config.toml
+from argon2 import PasswordHasher  # password hasher :)
+from argon2.exceptions import VerifyMismatchError  # mismatch error if its wrong yk
+from typing import TypedDict  # for le autocomplete for this structures of dictionaries
+import tomllib  # to load config.toml
 
 type address = tuple[str, int]
 
@@ -20,7 +20,7 @@ class Vec2(TypedDict):
 class RocketData(TypedDict):
     user: str
     pos: Vec2
-    parts: list # i dont know how the parts json should be like
+    parts: list  # i dont know how the parts json should be like
 
 
 rocket_data: list[RocketData] = []
@@ -74,6 +74,8 @@ def startup(stop_event: threading.Event, hasher: PasswordHasher) -> None:
         password = hasher.hash(input("Enter your password: "))
         with open("password.txt", "w", encoding="utf-8") as f:
             f.write(password)
+
+
 def main(argc: int, argv: list[str]) -> int:
     args: dict[str, str] = (
         {}
@@ -102,7 +104,7 @@ def main(argc: int, argv: list[str]) -> int:
     )  # sets the socket timeout to 5 seconds
 
     stop_event = threading.Event()  # this creates the stop_event
-    pwd_hasher = PasswordHasher() # this creates the password hasher
+    pwd_hasher = PasswordHasher()  # this creates the password hasher
     startup(stop_event, pwd_hasher)
 
     with open("config.toml") as f:
@@ -131,10 +133,16 @@ def main(argc: int, argv: list[str]) -> int:
                 )
                 continue
         except TimeoutError:
-            send_json_packet(sock, addr, {"type": "warning", "message": "Server has timed out"})
+            send_json_packet(
+                sock, addr, {"type": "warning", "message": "Server has timed out"}
+            )
             continue
         except (OSError, KeyError):
-            send_json_packet(sock, addr, {"type": "error", "message": "You have sent an invalid json"})
+            send_json_packet(
+                sock,
+                addr,
+                {"type": "error", "message": "You have sent an invalid json"},
+            )
             continue
         match data["type"]:
             case "conn":
@@ -174,15 +182,38 @@ def main(argc: int, argv: list[str]) -> int:
                                     "title": info["title"],
                                     "description": info["description"],
                                     "links": info["links"],
-                                    "discovery": info["discovery"]
+                                    "discovery": info["discovery"],
                                 },
                             },
                         )
+            case "POST":
+                match data["request"]:
+                    case "rocket_data":
+                        try:
+                            rocket_info: RocketData = data["rocket_data"]
+                            rocket_data.append(
+                                {
+                                    "user": rocket_info["user"],
+                                    "pos": rocket_info["pos"],
+                                    "parts": rocket_info["parts"],
+                                }
+                            )
+                            send_json_packet(sock, addr, {"type": "ACK"})
+                        except KeyError:
+                            send_json_packet(
+                                sock,
+                                addr,
+                                {
+                                    "type": "error",
+                                    "message": "Invalid Rocket data sent",
+                                },
+                            )
 
     # ==== END OF MAINLOOP ====
     # ==== END OF SOCKET STUFF ====
 
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main(len(sys.argv), sys.argv))
