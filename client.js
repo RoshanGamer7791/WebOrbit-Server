@@ -1,6 +1,7 @@
 (() => {
   let multiplayerOpen = false;
-  let connectionIP = "https://weborbit.kyos.fun/server"
+  let connectionIP = "wss://weborbit.kyos.fun/server"
+  let socket;
 
   let mStyle = {
     baseColor: "#00b4d8"
@@ -26,11 +27,30 @@
       return false;
     }
     if (button.id === "mp-ip") {
-      o = connectionIP;
-      connectionIP = prompt("Enter domain or IP: ")
-      if (connectionIP == null) {
-        connectionIP = o;
+      const ip = prompt("Enter domain or IP: ", connectionIP);
+      if (ip) connectionIP = ip;
+    }
+    if (button.id === "mp-connect") {
+      // Connect to the IP, dropping any earlier connection
+      socket?.close();
+      try {
+        socket = new WebSocket(connectionIP);
+      } catch (err) {
+        console.log("Bad address", connectionIP, err.message);
+        return;
       }
+      socket.onopen = () => {
+        socket.send(JSON.stringify({ type: "conn" }));
+        socket.send(JSON.stringify({ type: "GET", request: "server_info" }));
+      };
+      socket.onmessage = (event) => {
+        const reply = JSON.parse(event.data);
+        console.log(reply);
+      };
+
+      socket.onclose = (event) => {
+        console.log("closed", event.code, event.reason);
+      };
     }
   }); // you should finish the relay at some point
 

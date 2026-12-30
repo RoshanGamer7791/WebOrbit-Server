@@ -5,11 +5,18 @@ import sys  # for the command line arguments
 import os  # checks if a file exists yk
 from argon2 import PasswordHasher  # password hasher :)
 from argon2.exceptions import VerifyMismatchError  # mismatch error if its wrong yk
-from typing import TypedDict  # for le autocomplete for this structures of dictionaries
+from typing import (
+    TypedDict,
+    Callable,
+)  # for le autocomplete for this structures of dictionaries
 import tomllib  # to load config.toml
+import importlib # To load the plugins dynamically
 
 type address = tuple[str, int]
 
+class Plugin(TypedDict):
+    module: str
+    class_name: str
 
 class Vec2(TypedDict):
     x: float
@@ -20,13 +27,21 @@ class Vec2(TypedDict):
 class RocketData(TypedDict):
     user: str
     pos: Vec2
-    parts: list  # i dont know how the parts json should be like
+    parts: list
 
+class Message(TypedDict):
+    username: str
+    message: str
 
 rocket_data: list[RocketData] = []
 if os.path.exists("rocket_data.json") and os.path.getsize("rocket_data.json") > 0:
     with open("rocket_data.json", "r", encoding="utf-8") as f:
         rocket_data = json.load(f)
+
+messages: list[Message] = []
+if os.path.exists("messages.json") and os.path.getsize("rocket_data.json") > 0:
+    with open("messages.json", "r", encoding="utf-8") as f:
+        messages = json.load(f)
 
 
 # this allows you to get the json packet and the address it comes from
@@ -47,13 +62,23 @@ def send_json_packet(sock: socket.socket, addr: address, data: dict) -> None:
 
 
 # ==== COMMANDS LOOP ====
-def handle_commands(stop_event: threading.Event) -> None:
+def handle_commands(
+    stop_event: threading.Event, commands: dict[str, Callable[[str], None]]
+) -> None:
     while cmd := input("Enter a command: ").strip():
         if "exit" in cmd:
             stop_event.set()
             with open("rocket_data.json", "w", encoding="utf-8") as f:
                 json.dump(rocket_data, f)
+
+            with open("messages.json", "w", encoding="utf-8") as f:
+                json.dump(messages, f)
+
             break
+
+        for key, val in commands.items():
+            if key in cmd:
+                val(cmd)
 
 
 # ==== END OF COMMMANDS LOOP ====
@@ -75,6 +100,20 @@ def startup(stop_event: threading.Event, hasher: PasswordHasher) -> None:
         with open("password.txt", "w", encoding="utf-8") as f:
             f.write(password)
 
+def load_plugins(commands: dict[str, Callable[[str], None]]):
+    plugins: list[Plugin] = []
+    if os.path.exists("plugins.json"):
+        with open("plugins.json", "r", encoding="utf-8") as f:
+            plugins = json.load(f)
+
+        for plugin in plugins:
+            plugin_module = (
+                sys.modules[plugin["module"]]
+                if plugin["module"] in sys.modules
+                else importlib.import_module(plugin["module"])
+            )
+            plugin_class = getattr(plugin_module, plugin["class_name"])
+            plugin_class(commands)
 
 def main(argc: int, argv: list[str]) -> int:
     args: dict[str, str] = (
@@ -107,10 +146,13 @@ def main(argc: int, argv: list[str]) -> int:
     pwd_hasher = PasswordHasher()  # this creates the password hasher
     startup(stop_event, pwd_hasher)
 
+    commands: dict[str, Callable[[str], None]] = {}
+    load_plugins(commands)
+
     with open("config.toml") as f:
         config = tomllib.loads(f.read())
     threading.Thread(
-        target=handle_commands, args=(stop_event,), daemon=True
+        target=handle_commands, args=(stop_event, commands), daemon=True
     ).start()  # starts the command loop on a seperate thread
 
     connected_ips: list[address] = []
@@ -120,7 +162,9 @@ def main(argc: int, argv: list[str]) -> int:
 
     # ==== MAINLOOP ====
     while not stop_event.is_set():
-        data, addr = recive_json_packet(sock)
+        data, addr = recive_json_packet(
+            sock
+        )  # LEAVE THIS OUTSIDE OF THE FUCKING TRY EXCEPT
         try:
             if data.get("type") is None:
                 send_json_packet(
@@ -132,6 +176,7 @@ def main(argc: int, argv: list[str]) -> int:
                     },  # sends error if they have not sent a type of request
                 )
                 continue
+            # the fix is above this mainloop at sock.settimeout
         except TimeoutError:
             send_json_packet(
                 sock, addr, {"type": "warning", "message": "Server has timed out"}
@@ -195,19 +240,36 @@ def main(argc: int, argv: list[str]) -> int:
                                 "max_players": config["max_players"],
                             },
                         )
+
+                    case "messages":
+                        send_json_packet(
+                            sock,
+                            addr,
+                            {
+                                "type": "ACK",
+                                "messages": messages
+                            }
+                        )
             case "POST":
                 match data["request"]:
                     case "rocket_data":
                         try:
                             rocket_info: RocketData = data["rocket_data"]
-                            rocket_data.append(
-                                {
-                                    "user": rocket_info["user"],
-                                    "pos": rocket_info["pos"],
-                                    "parts": rocket_info["parts"],
-                                }
-                            )
-                            send_json_packet(sock, addr, {"type": "ACK"})
+                            if (
+                                isinstance(rocket_info["user"], str)
+                                and isinstance(rocket_info["pos"], dict)
+                                and isinstance(rocket_info["parts"], list)
+                            ):
+                                rocket_data.append(
+                                    {
+                                        "user": rocket_info["user"],
+                                        "pos": rocket_info["pos"],
+                                        "parts": rocket_info["parts"],
+                                    }
+                                )
+                                send_json_packet(sock, addr, {"type": "ACK"})
+                            else:
+                                raise TypeError("Wrong types has been sent")
                         except KeyError:
                             send_json_packet(
                                 sock,
@@ -217,6 +279,13 @@ def main(argc: int, argv: list[str]) -> int:
                                     "message": "Invalid Rocket data sent",
                                 },
                             )
+                        except TypeError as e:
+                            send_json_packet(
+                                sock, addr, {"type": "error", "message": str(e)}
+                            )
+                    case "chat_message":
+                        messages.append({"username": data["username"], "message": data["message"]})
+                        send_json_packet(sock, addr, {"type": "ACK"})
 
     # ==== END OF MAINLOOP ====
     # ==== END OF SOCKET STUFF ====

@@ -21,6 +21,7 @@ const targetHost = "127.0.0.1";
 const targetPort = 20014;
 const maxMessage = 65000;
 const maxClients = 30; // you ok?
+const maxPerSecond = 240;
 // yeah
 // i codded some of it on my comptuer. ah
 const wss = new WebSocketServer({

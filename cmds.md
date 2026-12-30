@@ -85,6 +85,27 @@ This should return something like
 
 discoverable is either true or false
 
+#### Messages
+
+To get this you send
+```json
+{"type": "GET", "request": "messages"}
+```
+
+This should return something like
+```json
+{
+    "type": "ACK",
+    "messages": [
+        {
+            "username": "Test",
+            "message": "Example"
+        }
+    ]
+}
+```
+Messages is an array following that object syntax
+
 ## Server-Side commands
 
 ### Post
@@ -109,6 +130,20 @@ To Post your rocket data to the server you send json following tihs format
 ```
 
 and it returns
+```json
+{"type": "ACK"}
+```
+
+#### Message
+
+To post your chat message you send
+
+```json
+{"type": "chat_message", "username": "Your username", "message": "Your message"}
+```
+
+It should return
+
 ```json
 {"type": "ACK"}
 ```
