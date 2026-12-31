@@ -78,10 +78,18 @@ This should return something like
         "title": "Server Title",
         "description": "Server description",
         "links": ["links the servers discord and stuff"],
+        "mods": [
+            {
+                "mod_type": "part_pack",
+                "download_link": "https://github.com"
+            }
+        ],
         "discoverable": true
     }
 }
 ```
+
+The mod type is either part_pack or js_plugin. The download link is where to do a HTTP GET request to.
 
 discoverable is either true or false
 

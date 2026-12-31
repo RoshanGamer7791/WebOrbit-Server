@@ -52,7 +52,7 @@
         console.log("closed", event.code, event.reason);
       };
     }
-  }); // you should finish the relay at some point
+  });
 
   // Draw multiplayer menu
   addHook("draw:absolute", () => {

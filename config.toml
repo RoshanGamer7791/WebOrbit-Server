@@ -9,3 +9,7 @@ title = "Weborbit Server"
 description = "Weborbit Server with 30 players"
 links = ["https://weborbit.kyos.fun"] # Shows links to discord servers, etc on your server profile
 discovery = true # Leave this off if you don't want it to be on the list of weborbit servers
+
+[[mods]] # this is the mod array
+mod_type = "part_pack" # this is either js_plugin or part_pack
+download_link = "https://github.com/Unknown-527/MethaLOX-Pack-Weborbit/releases/download/v2.1/partpack.json" # credits to Unkown-527 for this

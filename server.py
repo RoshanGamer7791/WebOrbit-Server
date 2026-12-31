@@ -149,8 +149,8 @@ def main(argc: int, argv: list[str]) -> int:
     commands: dict[str, Callable[[str], None]] = {}
     load_plugins(commands)
 
-    with open("config.toml") as f:
-        config = tomllib.loads(f.read())
+    with open("config.toml", "rb", encoding="utf-8") as f:
+        config = tomllib.load(f)
     threading.Thread(
         target=handle_commands, args=(stop_event, commands), daemon=True
     ).start()  # starts the command loop on a seperate thread
@@ -227,6 +227,7 @@ def main(argc: int, argv: list[str]) -> int:
                                     "title": info["title"],
                                     "description": info["description"],
                                     "links": info["links"],
+                                    "mods": info.get("mods", []),
                                     "discovery": info["discovery"],
                                 },
                             },
