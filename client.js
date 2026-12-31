@@ -2,10 +2,11 @@
   let multiplayerOpen = false;
   let connectionIP = "wss://weborbit.kyos.fun/server"
   let socket;
-  let username = String(Math.floor(Math.random() * 1e9) + 1);
+  let username = "Herro";
   // The server only accepts string so for randomly generated usernames we do this
   const isConnected = () => socket?.readyState === WebSocket.OPEN;
   let otherRockets = [];
+  let nameChecked = false;
   const stacks = new Map();
 
   function buildStack(parts) {
@@ -40,7 +41,6 @@
     baseColor: "#ff3b3b"
   }
 
-  // When you are connected to a server we hook onto the draw loop to draw this under the "Weborbit" title
   addHook("draw:absolute", () => {
     if (!isConnected()) return;
     if (!inMainMenu) return;
@@ -88,6 +88,10 @@
       const ip = prompt("Enter domain or IP: ", connectionIP);
       if (ip) connectionIP = ip;
     }
+    if (button.id === "mp-username") {
+      const userp = prompt("Enter new username: ", username);
+      if (userp) username = userp;
+    }
     if (button.id === "mp-disconnect") {
       socket?.close();
       return false;
@@ -108,6 +112,16 @@
         const reply = JSON.parse(event.data);
 
         if (reply.rocket_data) {
+          if (!nameChecked) {
+            nameChecked = true;
+
+            if (reply.rocket_data.some((other) => other.user === username)) {
+              alert("username taken!");
+              socket.close();
+              return;
+            }
+          }
+
           otherRockets = reply.rocket_data.filter((other) => other.user !== username);
         } else if (reply.type !== "ACK" || reply.data) {
           console.log(reply);
@@ -117,6 +131,7 @@
       socket.onclose = (event) => {
         console.log("closed", event.code, event.reason);
         otherRockets = [];
+        nameChecked = false;
       };
     }
   }); // you should finish the relay at some point
@@ -194,9 +209,32 @@
     }
   });
 
+  function drawNameButton(user, pos, stack, camera) {
+    const dx = (pos.x - camera.pos.x) * scale;
+    const dy = (pos.y - camera.pos.y) * scale;
+    const x = width / 2 + dx * Math.cos(camera.angle) - dy * Math.sin(camera.angle);
+    const y = height / 2 + dx * Math.sin(camera.angle) + dy * Math.cos(camera.angle);
+    const tall = stack.h * (scale / c.partUnits);
+
+    GUIAPI.button(
+      x - 60,
+      y - tall / 2 - 36,
+      120,
+      28,
+      { id: `mp-player-${user}`, ...mStyle },
+      user,
+    );
+  }
+
   addHook("draw:absolute", ({ camera }) => {
     if (!isConnected() || inVab || inMap || inMainMenu) {
       return;
+    }
+
+    const myRocket = rockets.find((rocket) => rocket.id === target);
+
+    if (myRocket && myRocket.stack) {
+      drawNameButton(username, myRocket.pos, myRocket.stack, camera);
     }
 
     for (const other of otherRockets) {
@@ -207,20 +245,8 @@
         continue;
       }
 
-      const dx = (body.pos.x + other.pos.x - camera.pos.x) * scale;
-      const dy = (body.pos.y + other.pos.y - camera.pos.y) * scale;
-      const x = width / 2 + dx * Math.cos(camera.angle) - dy * Math.sin(camera.angle);
-      const y = height / 2 + dx * Math.sin(camera.angle) + dy * Math.cos(camera.angle);
-      const tall = stack.h * (scale / c.partUnits);
-
-      GUIAPI.button(
-        x - 60,
-        y - tall / 2 - 36,
-        120,
-        28,
-        { id: `mp-player-${other.user}`, ...mStyle },
-        other.user,
-      );
+      const pos = { x: body.pos.x + other.pos.x, y: body.pos.y + other.pos.y };
+      drawNameButton(other.user, pos, stack, camera);
     }
   });
 
@@ -236,6 +262,7 @@
         }
         ui.label(status, { align: CENTER });
         ui.button(0, 0, undefined, 40, { id: "mp-ip" }, `Set IP: ${connectionIP}`)
+        ui.button(0, 0, undefined, 40, { id: "mp-username" }, `Set Username: ${username}`)
         ui.button(0, 0, undefined, 40, { id: "mp-close", ...mStyleDanger }, "Close");
         ui.button(0, 0, undefined, 40, { id: "mp-connect", ...mStyle }, "Connect!");
       });
